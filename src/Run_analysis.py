@@ -35,6 +35,9 @@ def parse_args():
                            "to segments in sequence without random shuffling.")
     argparser.add_argument("--segment_length", type=int, default=1000,
                            help="Length of segments in number of tokens that the input treebanks will be split into if --segmentation_mode is set to 'n'. Defaults to 1000.")
+    argparser.add_argument("--drop_residual_segment", action="store_true",
+                           help="Controls whether to discard the last residual segment if the dataset size is not a multiple of the segment length." \
+                           "This will remove the residual segment entirely from all diversity-based measure calculations.")
     argparser.add_argument("--first_treebank_name", type=str, default=None,
                            help="The name to be used for the first treebank. Defaults to the file name of the first dataset.")
     argparser.add_argument("--second_treebank_name", type=str, default=None,
@@ -71,8 +74,8 @@ if __name__ == "__main__":
     second_parsed = parse_conllu(comparison_config.second_file)
 
     # split the treebanks into segments
-    first_segments = split_into_segm(first_parsed, comparison_config.segmentation_mode, segment_length=comparison_config.segment_length, random_segmentation=comparison_config.random_segmentation)
-    second_segments = split_into_segm(second_parsed, comparison_config.segmentation_mode, segment_length=comparison_config.segment_length, random_segmentation=comparison_config.random_segmentation)
+    first_segments = split_into_segm(first_parsed, comparison_config.segmentation_mode, segment_length=comparison_config.segment_length, random_segmentation=comparison_config.random_segmentation, drop_residual=comparison_config.drop_residual)
+    second_segments = split_into_segm(second_parsed, comparison_config.segmentation_mode, segment_length=comparison_config.segment_length, random_segmentation=comparison_config.random_segmentation, drop_residual=comparison_config.drop_residual)
 
     """
     # add the segment ids to the resulting per-segment value dataframe

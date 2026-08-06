@@ -5,6 +5,7 @@ from scipy.stats import chisquare, wilcoxon, chi2_contingency
 from scipy.stats.contingency import margins
 import seaborn as sns
 import matplotlib.pyplot as plt
+from matplotlib.ticker import FuncFormatter
 import logging
 
 from data_structures import ResultContainer, ComparisonConfig
@@ -27,8 +28,9 @@ from stat_utils import p_to_star
 def export_tag_proportions(first_list, second_list, cc: ComparisonConfig, mode, rc: ResultContainer):
     output_dir = cc.output_dir
     significance_tests = cc.significance_tests
-    effect_sizes =cc.effect_sizes
+    effect_sizes = cc.effect_sizes
     chisquare_residuals = cc.chisquare_residuals
+    slovenian_results = cc.slovenian_results
 
     mode = mode.lower()
     if mode not in ["deprel", "upos"]:
@@ -113,15 +115,31 @@ def export_tag_proportions(first_list, second_list, cc: ComparisonConfig, mode, 
     logging.getLogger('PIL').setLevel(logging.WARNING)
 
     fig = plt.figure(figsize=(12, 6))
-    sns.barplot(x=mode, y='Proportion', hue='Dataset', data=barchart_df, palette='cubehelix',
+    barplot = sns.barplot(x=mode, y='Proportion', hue='Dataset', data=barchart_df, palette='cubehelix',
                 edgecolor="0.2", order=sorted_tags)
+    
+    if slovenian_results:
+        barplot.yaxis.set_major_formatter(FuncFormatter(lambda y, _: f"{y:.2f}".replace(".", ",")))
+    
+    hatches = ["..", "//"]
+    num_x_groups = len(sorted_tags)
 
-    # Add labels and title
+    for i, bar in enumerate(barplot.patches):
+        hue_idx = i // num_x_groups
+        bar.set_hatch(hatches[hue_idx % len(hatches)])
+
+    # Add labels and title  
+    y_label = "Delež" if slovenian_results else "Proportion"
+    legend_label = "Korpus" if slovenian_results else "Dataset"
+
     plt.title(f'{mode_full} Proportion Comparison')
-    plt.ylabel('Proportion')
+    plt.ylabel(y_label)
     plt.xlabel(mode_full)
     plt.xticks(rotation=45)
-    plt.legend(title='Treebank', loc='upper right')
+    plt.legend(title=legend_label, loc='upper right')
+
+    for i, legend_patch in enumerate(barplot.legend_.legend_handles):
+        legend_patch.set_hatch(hatches[i % len(hatches)])
 
     # Add significance test labels
     significance_text = ""
@@ -168,6 +186,7 @@ def export_tag_proportions(first_list, second_list, cc: ComparisonConfig, mode, 
     plt.savefig(f"{output_dir}/{mode}_barcharts.png")
 
     if chisquare_residuals:
+
         #draw_residuals_scatterplot(first_tag_counts, second_tag_counts, mode_full, cc, rc)
         draw_residuals_dotplot(first_tag_counts, second_tag_counts, mode_full, cc, rc)
         #draw_residuals_barchart(first_tag_counts, second_tag_counts, mode_full, cc, rc)
@@ -186,12 +205,14 @@ def draw_residuals_scatterplot(first_counts, second_counts, mode, cc:ComparisonC
     _, chi2_p, _, expected = chi2_contingency(combined_df)
 
     # standardized residuals
-    observed = combined_df.values
+    observed = combined_df.values.astype(np.float64)
     n = observed.sum()
-    rsum, csum = margins(observed)
-    rsum = rsum.astype(np.float64)
-    csum = csum.astype(np.float64)
-    v = csum * rsum * (n - rsum) * (n - csum) / n**3
+    row_totals = observed.sum(axis=1, keepdims=True)  # shape (2,1)
+    col_totals = observed.sum(axis=0, keepdims=True)  # shape (1,16)
+
+    expected = (row_totals @ col_totals) / n
+
+    v = expected * (1 - row_totals / n) * (1 - col_totals / n)
 
     std_residuals_matrix = (observed - expected) / np.sqrt(v)
     residuals_df = pd.DataFrame(std_residuals_matrix, index=combined_df.index, columns=combined_df.columns)
@@ -263,16 +284,22 @@ def draw_residuals_dotplot(first_counts, second_counts, mode, cc:ComparisonConfi
     combined_df = pd.DataFrame([first_counts, second_counts], index=[first_name, second_name])
     combined_df = combined_df.fillna(0).astype(int)
 
+    # Drop tags where either corpus has fewer than some minimum count
+    min_count = 5 
+    combined_df = combined_df.loc[:, (combined_df >= min_count).all(axis=0)]
+
     # chi-squared test
     _, chi2_p, _, expected = chi2_contingency(combined_df)
 
     # standardized residuals
-    observed = combined_df.values
+    observed = combined_df.values.astype(np.float64)
     n = observed.sum()
-    rsum, csum = margins(observed)
-    rsum = rsum.astype(np.float64)
-    csum = csum.astype(np.float64)
-    v = csum * rsum * (n - rsum) * (n - csum) / n**3
+    row_totals = observed.sum(axis=1, keepdims=True)  # shape (2,1)
+    col_totals = observed.sum(axis=0, keepdims=True)  # shape (1,16)
+
+    expected = (row_totals @ col_totals) / n
+
+    v = expected * (1 - row_totals / n) * (1 - col_totals / n)
 
     std_residuals_matrix = (observed - expected) / np.sqrt(v)
     residuals_df = pd.DataFrame(std_residuals_matrix, index=combined_df.index, columns=combined_df.columns)
@@ -323,8 +350,8 @@ def draw_residuals_dotplot(first_counts, second_counts, mode, cc:ComparisonConfi
     scatter.set(ylabel=None)
 
     # Ensure the X-axis is symmetrical
-    #limit = max(abs(plot_df['Residual'].min()), abs(plot_df['Residual'].max())) + 1
-    #plt.xlim(-limit, limit)
+    limit = max(abs(plot_df['Residual'].min()), abs(plot_df['Residual'].max())) + 1
+    plt.xlim(-limit, limit)
 
     #plt.tight_layout()
 

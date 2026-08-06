@@ -89,6 +89,9 @@ class ComparisonConfig:
         # randomized segmentation
         self.random_segmentation = args["random_segmentation"]
 
+        # residual segment handling
+        self.drop_residual = args["drop_residual_segment"]
+
         # length of segments that the treebank will be split into
         self.segment_length = args["segment_length"]
 
@@ -134,3 +137,4 @@ class ComparisonConfig:
         self.effect_sizes = True
         self.effect_size_ci = True
         self.chisquare_residuals = True
+        self.slovenian_results = False   # currently only supported for the tag proportions barchart

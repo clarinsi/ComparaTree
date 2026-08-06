@@ -29,7 +29,8 @@ def parse_conllu(filepath):
 # 1. the "n" mode is the default mode. It splits the treebank into approximately equally sized segments of n tokens.
 # 2. the "doc_from_newdoc" mode splits the treebank into documents and tries to infer document boundaries from the "newdoc id" comment 
 # 3. the "doc_from_id" mode splits the treebank into documents and tries to infer document boundaries from the sentence id (the assumption is that sentence ids are of the format "doc3022.27.7", where "doc3022" denotes the document id).
-def split_into_segm(dataset, segmentation_mode, segment_length=1000, random_segmentation=False):
+# The "drop_residual" option controls whether to discard the last residual segment if the dataset size is not a multiple of the segment length. This will remove the residual data entirely from all diversity-based measure calculations.
+def split_into_segm(dataset, segmentation_mode, segment_length=1000, random_segmentation=False, drop_residual=False):
     assert segmentation_mode in ["n", "doc_from_newdoc", "doc_from_id"]
     segments = list()
 
@@ -93,6 +94,10 @@ def split_into_segm(dataset, segmentation_mode, segment_length=1000, random_segm
         
         if len(curr_segment) > 0:
             segments.append(curr_segment)
+
+    # handle the potential residual segment
+    if drop_residual and len([tok for sent in segments[-1] for tok in sent]) < segment_length:
+        segments.pop(-1)
 
     return segments
 
@@ -259,7 +264,8 @@ def draw_violinplot(first_data, second_data, measure, cc:ComparisonConfig, rc:Re
     plt.xticks(fontsize=font_size)
     plt.yticks(fontsize=font_size)
 
-    plt.savefig(f"{output_dir}/{measure}_violinplot.png")
+    plt.tight_layout()
+    plt.savefig(f"{output_dir}/{measure}_violinplot.png", bbox_inches="tight")
 
     plt.clf()
 
