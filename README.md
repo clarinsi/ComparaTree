@@ -6,11 +6,37 @@ It expects two treebank files in the CoNLL-U format on input and outputs an HTML
 
 ## Installation
 
+### With anaconda
 To install the necessary requirements for ComparaTree, navigate to the ComparaTree folder and create a new conda environment using the environment.yml file:
 ```
 conda env create -f environment.yml
 ```
 This will create a conda environment named `ComparaTree_env` with everything that is needed to run comparisons.
+
+### Without anaconda
+Create a virtual environment:
+
+```
+python -m venv .venv
+```
+
+Activate it:
+
+```
+source .venv/bin/activate
+```
+
+Install the requirements:
+
+```
+pip install -r requirements.txt
+```
+
+download or clone [this Python 3.14 fork of `lexical-diversity`](https://github.com/harisont/lexical_diversity/) and install it manually:
+
+```
+pip install path/to/lexical-diversity
+```
 
 ## Basic usage
 
